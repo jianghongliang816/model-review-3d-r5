@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>3D 设计预览</title>
+<style>body{margin:0;background:#f4f7fa;color:#17314a;font:16px/1.7 system-ui}main{display:grid;place-content:center;min-height:100vh;text-align:center;padding:0 20px}h1{font-size:24px}p{color:#42607d}iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:white}</style>
+<main><h1>3D 设计预览</h1><p id="status">正在加载交互模型…</p></main>
+<script>
+async function openView(){
+let msg=document.getElementById('status'),code=location.hash.slice(1)
+if(!/^[A-Za-z0-9_-]{43}$/.test(code)){msg.textContent='请使用收到的完整链接打开，保留 # 及后面的内容。';return}
+try{
+let key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+let res=await fetch('./view.bin');if(!res.ok)throw Error()
+let data=await res.arrayBuffer()
+let buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12))
+let html=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+let frame=document.createElement('iframe');frame.title='360° 交互模型';frame.srcdoc=html;document.body.replaceChildren(frame)
+}catch(e){msg.textContent='无法加载。请检查链接是否完整，或用新版 Safari / Chrome 重新打开。'}
+}
+openView()
+</script></html>
