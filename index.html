@@ -1,18 +1,23 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>3D 设计预览</title>
-<style>body{margin:0;background:#f4f7fa;color:#17314a;font:16px/1.7 system-ui}main{display:grid;place-content:center;min-height:100vh;text-align:center;padding:0 20px}h1{font-size:24px}p{color:#42607d}iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:white}</style>
-<main><h1>3D 设计预览</h1><p id="status">正在加载交互模型…</p></main>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>R5 · 360° 交互预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 33%,white,#e6eff8);color:#112d48;font:16px/1.6 system-ui,sans-serif}main{display:grid;place-content:center;min-height:100vh;min-height:100dvh;padding:20px}form{width:min(406px,90vw);background:white;box-shadow:0 18px 65px #11385b13;border:1px solid #d9e6f0;border-radius:22px;padding:clamp(24px,5vw,40px)}small{letter-spacing:.13em;color:#1765a4;font-weight:650}h1{font-size:26px;margin:12px 0 30px}label,p{font-size:14px;color:#506980}input,button{font:inherit;border-radius:10px;width:100%;padding:12px 14px}input{margin:7px 0 15px;border:1px solid #c6d6e4;outline-color:#1765a4}button{background:#115b99;color:white;border:0;cursor:pointer;font-weight:600}button:disabled{opacity:.6}p{margin:16px 0 0}iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:white}
+</style>
+<main><form id="gate"><small>R5　 /　 500 mL</small><h1>360° 交互预览</h1><label for="pw">访问密码</label><input id="pw" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="请输入密码"><button id="go" type="submit">打开模型</button><p id="status" role="status">支持旋转、缩放及装配演示</p></form></main>
 <script>
-async function openView(){
-let msg=document.getElementById('status'),code=location.hash.slice(1)
-if(!/^[A-Za-z0-9_-]{43}$/.test(code)){msg.textContent='请使用收到的完整链接打开，保留 # 及后面的内容。';return}
+const $=id=>document.getElementById(id)
+$('gate').onsubmit=async e=>{
+e.preventDefault()
+let msg=$('status'),pw=$('pw').value.trim()
+if(!pw)return
+$('go').disabled=true;msg.textContent='正在加载模型…'
 try{
-let key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
-let res=await fetch('./view.bin');if(!res.ok)throw Error()
+let res=await fetch('./view.bin',{cache:'no-cache'});if(!res.ok)throw Error()
 let data=await res.arrayBuffer()
-let buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12))
+let raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey'])
+let key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt'])
+let buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28))
 let html=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
-let frame=document.createElement('iframe');frame.title='360° 交互模型';frame.srcdoc=html;document.body.replaceChildren(frame)
-}catch(e){msg.textContent='无法加载。请检查链接是否完整，或用新版 Safari / Chrome 重新打开。'}
+let frame=document.createElement('iframe');frame.title='360° 交互模型';frame.srcdoc=html;$('pw').value='';document.body.replaceChildren(frame)
+}catch(err){msg.textContent=err.name==='OperationError'?'密码不正确，请重新输入。':'加载失败，请检查网络或使用新版 Safari、Chrome。';$('go').disabled=false;$('pw').select()}
 }
-openView()
 </script></html>
